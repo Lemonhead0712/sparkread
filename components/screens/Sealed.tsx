@@ -22,6 +22,9 @@ export function Sealed({
           Your guesses are locked into your invite. Send it — when they finish their read, you both find out how well
           you really know each other.
         </p>
+        <p className="mb-0 max-w-[32ch] text-center text-meta text-ivory-dim">
+          Your Scorecard fills in once they reply with their own guesses about you.
+        </p>
         <Button onClick={onCopyInvite}>Copy invite to send</Button>
         <Button variant="ghost" onClick={onBack}>
           {backLabel}

@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import type { RoundHistoryEntry } from "@/lib/roundHistory";
 import type { Sign, SoloResultData } from "@/lib/engine";
 import { Button } from "../ui/Button";
@@ -18,6 +21,24 @@ export function Scorecard({
   onBack: () => void;
   onExit: () => void;
 }) {
+  // Rounds whose default expansion (latest round open, older ones collapsed)
+  // has been manually flipped by the user — kept as a diff against the default
+  // rather than an absolute set, so a freshly-appended round still opens by
+  // default without needing an effect to resync initial state.
+  const [toggledRounds, setToggledRounds] = useState<Set<number>>(new Set());
+  const latestRound = history.length > 0 ? history[history.length - 1].round : null;
+  function isExpanded(round: number): boolean {
+    return round === latestRound ? !toggledRounds.has(round) : toggledRounds.has(round);
+  }
+  function toggleRound(round: number) {
+    setToggledRounds((prev) => {
+      const next = new Set(prev);
+      if (next.has(round)) next.delete(round);
+      else next.add(round);
+      return next;
+    });
+  }
+
   const totalCorrect = history.reduce((sum, r) => sum + r.correctCount, 0);
   const totalQuestions = history.reduce((sum, r) => sum + r.totalCount, 0);
   const guessAccuracyPct = totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : null;
@@ -51,6 +72,11 @@ export function Scorecard({
             </div>
           </div>
         </div>
+        <p className="text-center text-meta text-ivory-dim">
+          {guessAccuracyPct === null
+            ? "Overall Match equals your Spark Score until a round's been answered."
+            : "Overall Match is half your Spark Score, half how well they've read you so far."}
+        </p>
         <p className="text-center text-meta text-ivory-dim">{result.scoreTease}</p>
 
         {history.length === 0 ? (
@@ -74,36 +100,48 @@ export function Scorecard({
             </div>
 
             <div className="flex flex-col gap-sp-2">
-              {history.map((entry) => (
-                <div key={entry.round} className="rounded border border-line bg-card p-sp-3">
-                  <p className="mb-sp-1 text-meta text-ivory-dim">
-                    Round {entry.round + 1} — {entry.correctCount}/{entry.totalCount}
-                  </p>
-                  <div className="flex flex-col gap-[10px]">
-                    {entry.questions.map((q, i) => (
-                      <div key={i}>
-                        <p className="text-body">{q.question}</p>
-                        <p className="mb-[2px] mt-[2px] text-meta">
-                          <span className="text-ivory-dim">Their guess: </span>
-                          <span
-                            className={q.correct ? "font-semibold" : "text-ivory-dim"}
-                            style={q.correct ? { color: "var(--ember-2)" } : undefined}
-                          >
-                            {q.guessLabel}
-                          </span>{" "}
-                          {q.correct ? "✓" : "✗"}
-                        </p>
-                        {!q.correct && q.answerLabel !== null && (
-                          <p className="text-meta">
-                            <span className="text-ivory-dim">Your answer: </span>
-                            <span className="text-ivory">{q.answerLabel}</span>
-                          </p>
-                        )}
+              {history.map((entry) => {
+                const expanded = isExpanded(entry.round);
+                return (
+                  <div key={entry.round} className="rounded border border-line bg-card p-sp-3">
+                    <button
+                      onClick={() => toggleRound(entry.round)}
+                      className="flex w-full items-center justify-between text-left text-meta text-ivory-dim focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ember-2)] focus-visible:outline-offset-2"
+                      aria-expanded={expanded}
+                    >
+                      <span>
+                        Round {entry.round + 1} — {entry.correctCount}/{entry.totalCount}
+                      </span>
+                      <span aria-hidden="true">{expanded ? "▲" : "▼"}</span>
+                    </button>
+                    {expanded && (
+                      <div className="mt-sp-2 flex flex-col gap-[10px]">
+                        {entry.questions.map((q, i) => (
+                          <div key={i}>
+                            <p className="text-body">{q.question}</p>
+                            <p className="mb-[2px] mt-[2px] text-meta">
+                              <span className="text-ivory-dim">Their guess: </span>
+                              <span
+                                className={q.correct ? "font-semibold" : "text-ivory-dim"}
+                                style={q.correct ? { color: "var(--ember-2)" } : undefined}
+                              >
+                                {q.guessLabel}
+                              </span>{" "}
+                              {q.correct ? "✓" : "✗"}
+                            </p>
+                            {!q.correct && q.answerLabel !== null && (
+                              <p className="text-meta">
+                                <span className="text-ivory-dim">Your answer: </span>
+                                <span className="text-ivory">{q.answerLabel}</span>
+                              </p>
+                            )}
+                          </div>
+                        ))}
                       </div>
-                    ))}
+                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </>
         )}
