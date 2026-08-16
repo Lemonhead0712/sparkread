@@ -84,18 +84,15 @@ export function SoloResult({ userSign, partnerSign, result, onRetake, onShare, o
           Guess how they&rsquo;d answer 3 questions. Your guesses get sealed into your invite — when they take their own
           read, you both find out how right you were. No pressure. (Some pressure.)
         </p>
-        <Button variant="ghost" onClick={onStartGuess}>
-          Play Guess Mode
-        </Button>
+        <Button onClick={onStartGuess}>Play Guess Mode</Button>
       </div>
 
       <div className="flex flex-col pb-sp-1">
-        <Button onClick={onSaveImage}>Save result image</Button>
+        <Button variant="ghost" onClick={onSaveImage}>
+          Save result image
+        </Button>
         <Button variant="ghost" onClick={onShare} className="mt-sp-2">
           Copy my read to share
-        </Button>
-        <Button variant="ghost" onClick={onRetake} className="mt-sp-2">
-          Start a new read
         </Button>
       </div>
     </section>
