@@ -38,7 +38,6 @@ import { GuessHub } from "./screens/GuessHub";
 import { Sealed } from "./screens/Sealed";
 import { InviteRecap } from "./screens/InviteRecap";
 import { InviteReveal } from "./screens/InviteReveal";
-import { Scorecard } from "./screens/Scorecard";
 
 const QUICK_QUESTIONS: Question[] = QUICK_QUESTION_INDICES.map((i) => QUESTIONS[i]);
 
@@ -66,8 +65,7 @@ type Screen =
   | "guess"
   | "sealed"
   | "invite-recap"
-  | "invite-reveal"
-  | "scorecard";
+  | "invite-reveal";
 
 // Where "back"/"sealed" navigation returns to — the Result screen for a
 // pairing's first-ever read, or the Guess Hub once a pairing is established
@@ -112,7 +110,6 @@ type Action =
   | { type: "ANSWER_RECAP"; index: number }
   | { type: "BACK_RECAP" }
   | { type: "CONTINUE_FROM_REVEAL"; pair: PairRecord | null }
-  | { type: "GO_SCORECARD" }
   | { type: "RESTORE"; state: Partial<AppState> };
 
 const STORAGE_KEY = "ignite-progress";
@@ -236,8 +233,6 @@ function reducer(state: AppState, action: Action): AppState {
       const senderSign = SIGNS.find((s) => s.n === state.invite!.u) ?? null;
       return { ...state, partnerSign: senderSign, quizMode: "quick", screen: "signs-you" };
     }
-    case "GO_SCORECARD":
-      return { ...state, screen: "scorecard" };
     case "RESTORE":
       return { ...state, ...action.state };
     default:
@@ -251,7 +246,7 @@ export function SparkReadApp() {
   const [copySheet, setCopySheet] = useState<{ visible: boolean; text: string }>({ visible: false, text: "" });
   const [pendingResume, setPendingResume] = useState<Partial<AppState> | null>(null);
   const [pendingPair, setPendingPair] = useState<PairRecord | null>(null);
-  const [scorecardHistory, setScorecardHistory] = useState<RoundHistoryEntry[]>([]);
+  const [guessHistory, setGuessHistory] = useState<RoundHistoryEntry[]>([]);
 
   // Runs once after mount (client-only) so the very first render always matches SSR output.
   useEffect(() => {
@@ -309,24 +304,25 @@ export function SparkReadApp() {
     }
   }, [state.pairingId, state.userSign, state.partnerSign, state.soloResult, state.guessRound]);
 
-  // Keeps Scorecard's history in sync with whichever pairing is active, no matter
-  // how this screen was reached (button click, resumed via ignite-progress, etc.) —
-  // loading it only from the "View Scorecard" click handler missed the resume path.
+  // Keeps Guess Hub's round history in sync with whichever pairing is active, no
+  // matter how the screen was reached (returning-pair restore, resumed via
+  // ignite-progress, coming back from a round, etc.) — a single load point here
+  // means every entry path sees the same up-to-date disconnects/tally.
   useEffect(() => {
-    if (state.screen === "scorecard" && state.pairingId) {
-      setScorecardHistory(loadRoundHistory(state.pairingId));
+    if (state.screen === "guess-hub" && state.pairingId) {
+      setGuessHistory(loadRoundHistory(state.pairingId));
     }
   }, [state.screen, state.pairingId]);
 
   // Full reset: on top of RESTART clearing in-memory state (and the "landing"
   // effect below clearing ignite-progress), this also wipes ignite-pairs and
   // ignite-round-history so a refresh afterward doesn't resurrect a "Continue
-  // your game with X" prompt or a stale Scorecard.
+  // your game with X" prompt or stale round history.
   function handleRestart() {
     clearAllPairs();
     clearRoundHistory();
     setPendingPair(null);
-    setScorecardHistory([]);
+    setGuessHistory([]);
     dispatch({ type: "RESTART" });
   }
 
@@ -570,25 +566,11 @@ export function SparkReadApp() {
           partnerSign={state.partnerSign}
           result={state.soloResult}
           round={state.guessRound}
+          history={guessHistory}
           onPlayRound={() => {
             track("guess_start", { guess_round: state.guessRound });
             dispatch({ type: "START_GUESS" });
           }}
-          onViewScorecard={() => {
-            track("scorecard_view");
-            dispatch({ type: "GO_SCORECARD" });
-          }}
-          onExit={handleRestart}
-        />
-      )}
-
-      {state.screen === "scorecard" && state.userSign && state.partnerSign && state.soloResult && (
-        <Scorecard
-          userSign={state.userSign}
-          partnerSign={state.partnerSign}
-          result={state.soloResult}
-          history={scorecardHistory}
-          onBack={() => dispatch({ type: "BACK_HOME" })}
           onExit={handleRestart}
         />
       )}
